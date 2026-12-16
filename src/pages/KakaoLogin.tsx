@@ -16,8 +16,7 @@ const LoginPage: React.FC = () => {
       <div className="flex justify-center items-center h-screen-temp">
         <button
           onClick={() => {
-            window.location.href =
-              "https://api.dgucaps.shop/oauth2/authorization/kakao";
+            window.location.href = `${import.meta.env.VITE_API_HOST}/oauth2/authorization/kakao`;
           }}
         >
           <img

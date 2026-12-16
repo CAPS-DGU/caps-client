@@ -68,8 +68,11 @@ export async function uploadFileToS3(
   const finalFileName = fileName || `uploads/${Date.now()}_${sanitizeFileName(file.name)}`;
   const finalFileType = fileType || file.type || 'application/octet-stream';
 
-  // 1. Lambda에 Presigned URL 요청
-  const { uploadURL } = await getPresignedUploadURL(finalFileName, finalFileType);
+  // 1. 서버에 Presigned URL 요청 (서버가 키를 정규화할 수 있으므로 반환된 fileName을 사용)
+  const { uploadURL, fileName: storedFileName } = await getPresignedUploadURL(
+    finalFileName,
+    finalFileType
+  );
 
   // 2. Presigned URL로 파일 업로드
   const uploadResponse = await fetch(uploadURL, {
@@ -84,7 +87,7 @@ export async function uploadFileToS3(
     throw new Error(`S3 업로드 실패: ${uploadResponse.statusText}`);
   }
 
-  return finalFileName;
+  return storedFileName || finalFileName;
 }
 
 /**
@@ -139,20 +142,6 @@ export async function getPresignedDownloadURL(fileKey: string, download = false)
   });
 
   return response.data.data.downloadURL; // SuccessResponse 래핑 제거
-}
-
-/**
- * S3 파일 URL 생성 (조회용) - Deprecated: Presigned URL 사용 권장
- * @param fileKey - S3에 저장된 파일의 키 (경로)
- * @returns S3 파일의 공개 URL (퍼블릭 액세스 차단 시 사용 불가)
- * @deprecated getPresignedDownloadURL 사용 권장
- */
-export function getS3FileURL(fileKey: string): string {
-  const bucketName = 'www.dgucaps.kr';
-  const region = 'ap-northeast-2';
-  
-  // S3 공개 URL 형식: https://{bucket}.s3.{region}.amazonaws.com/{key}
-  return `https://${bucketName}.s3.${region}.amazonaws.com/${fileKey}`;
 }
 
 /**

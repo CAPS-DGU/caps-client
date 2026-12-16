@@ -72,7 +72,7 @@ const BlogEditPage: React.FC = () => {
   const [content, setContent] = useState<string>("");
   const [category, setCategory] = useState<string>(CreateOrModifyBlogRequestCategory.EVENTS);
   const [isPrivate, setIsPrivate] = useState<boolean>(false);
-  /** 게시물에 표시할 작성자 (로그인 유저와 별개로 직접 입력) */
+  /** 게시물에 표시할 작성자 (서버가 로그인한 회원 정보로 저장) */
   const [writerName, setWriterName] = useState<string>("");
   const [writerGrade, setWriterGrade] = useState<string>("");
 
@@ -118,6 +118,13 @@ const BlogEditPage: React.FC = () => {
       navigate("/blog");
     }
   }, [isAuthLoading, isLoggedIn, user, canWrite, navigate]);
+
+  // 새 글 작성 시 미리보기용 작성자 정보는 로그인한 회원 정보로 채운다.
+  useEffect(() => {
+    if (isEdit || !user) return;
+    setWriterName(user.name ?? "");
+    setWriterGrade(user.grade != null ? String(user.grade) : "");
+  }, [isEdit, user]);
 
   // 수정 모드일 때만 기존 값 채우기
   useEffect(() => {
@@ -175,15 +182,8 @@ const BlogEditPage: React.FC = () => {
       alert("내용을 입력하세요.");
       return;
     }
-    if (!writerName.trim()) {
-      alert("작성자 이름을 입력하세요.");
-      return;
-    }
-    const parsedGrade = Number(writerGrade);
-    if (!writerGrade.trim() || !Number.isFinite(parsedGrade) || parsedGrade < 0) {
-      alert("작성자 기수를 올바르게 입력하세요.");
-      return;
-    }
+    const gradeNumber = Number(writerGrade);
+    const parsedGrade = Number.isFinite(gradeNumber) && gradeNumber >= 0 ? gradeNumber : 0;
 
     setSubmitting(true);
     try {
@@ -343,27 +343,16 @@ const BlogEditPage: React.FC = () => {
             </span>
           </div>
 
-          {/* 작성자 (게시물에 표시할 값 — 로그인 유저와 무관) */}
-          <div className="grid grid-cols-[6.5rem_1fr] items-end gap-4 sm:grid-cols-[7.5rem_1fr]">
-            <div className="relative flex items-end gap-1">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={writerGrade}
-                onChange={(e) => setWriterGrade(e.target.value)}
-                placeholder="기수"
-                className="w-full border-0 border-b border-gray-300 bg-transparent px-0 py-2 text-sm text-gray-700 placeholder-gray-300 outline-none transition-colors focus:border-[#007AEB]"
-              />
-              <span className="shrink-0 pb-2 text-sm text-gray-400">기</span>
-            </div>
-            <input
-              type="text"
-              value={writerName}
-              maxLength={50}
-              onChange={(e) => setWriterName(e.target.value)}
-              placeholder="작성자 이름"
-              className="w-full border-0 border-b border-gray-300 bg-transparent px-0 py-2 text-sm text-gray-700 placeholder-gray-300 outline-none transition-colors focus:border-[#007AEB]"
-            />
+          {/* 작성자 (서버가 로그인한 회원 정보로 저장) */}
+          <div className="text-sm text-gray-500">
+            작성자:{" "}
+            <span className="font-semibold text-gray-700">
+              {writerGrade ? `${writerGrade}기 ` : ""}
+              {writerName || user?.name || "작성자"}
+            </span>
+            <span className="ml-2 text-xs text-gray-400">
+              로그인한 회원 정보로 저장됩니다.
+            </span>
           </div>
 
           {/* 카테고리 선택 */}

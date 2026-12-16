@@ -37,7 +37,6 @@ const ALLOWED_ATTR = [
   "rel",
   "class",
   "id",
-  "style",
   "data-comment-index",
   "loading",
 ];

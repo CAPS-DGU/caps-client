@@ -5,9 +5,8 @@ import {
   CreateReportRequest,
   CreateReportRequestCategory,
   useCreateReport,
-  useGetPresignedUrl,
-  PresignedUrlRequest,
 } from "../api/generated/capsApi";
+import { sanitizeFileName, uploadFileToS3 } from "../utils/s3Upload";
 
 // 카테고리 한글 매핑
 const categoryLabels: Record<CreateReportRequestCategory, string> = {
@@ -35,10 +34,6 @@ const ReportPage: React.FC = () => {
     isSuccess,
   } = useCreateReport();
   
-  const {
-    mutateAsync: getPresignedUrl,
-  } = useGetPresignedUrl();
-
   const getPlaceholder = () => {
     switch (category) {
       case "INFO_ERROR":
@@ -66,61 +61,11 @@ const ReportPage: React.FC = () => {
   };
 
   const uploadFile = async (file: File): Promise<string> => {
-    // presigned URL 요청
-    const presignedRequest: PresignedUrlRequest = {
-      fileName: file.name,
-      fileType: file.type || "application/octet-stream",
-    };
-
-    const presignedResponse = await getPresignedUrl({
-      data: presignedRequest as any,
-    });
-
-    // presigned URL 추출
-    // 실제 응답 예:
-    // { status: 200, message: "...", data: { fileName: string, uploadURL: string } }
-    let uploadURL: string = "";
-
-    try {
-      // orvalClient가 이미 response.data를 반환하므로, 실제 응답 구조 확인 필요
-      const responseData = presignedResponse as any;
-      
-      if (typeof responseData === "string") {
-        uploadURL = responseData;
-      } else if (responseData?.uploadURL) {
-        uploadURL = responseData.uploadURL;
-      } else if (responseData?.data?.uploadURL) {
-        uploadURL = responseData.data.uploadURL;
-      } else if (responseData?.data?.presignedUrl) {
-        // 혹시 서버가 다른 키로 내려주는 경우 대비
-        uploadURL = responseData.data.presignedUrl;
-      }
-
-      if (!uploadURL) {
-        console.error("Presigned URL 응답 구조:", responseData);
-        throw new Error("Presigned URL을 받지 못했습니다. 응답 구조를 확인해주세요.");
-      }
-
-      // 파일을 presigned URL로 업로드
-      const uploadResponse = await fetch(uploadURL, {
-        method: "PUT",
-        body: file,
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-        },
-      });
-
-      if (!uploadResponse.ok) {
-        throw new Error(`파일 업로드 실패: ${uploadResponse.statusText}`);
-      }
-
-      // 신고 API에는 쿼리스트링 없는 "파일 URL"을 넣어주는 게 일반적
-      // (uploadURL은 presigned query가 포함되어 있으므로 제거)
-      return uploadURL.split("?")[0];
-    } catch (error) {
-      console.error("파일 업로드 중 오류:", error);
-      throw error;
-    }
+    // 서버가 fileName을 확정해 반환하므로, 저장된 S3 키를 그대로 신고 API에 전달한다.
+    return uploadFileToS3(
+      file,
+      `report/${Date.now()}_${sanitizeFileName(file.name)}`
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
